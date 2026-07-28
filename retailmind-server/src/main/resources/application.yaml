@@ -1,0 +1,90 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: retailmind-server
+
+  config:
+    import: optional:file:./config/application-local-secrets.yaml
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${RETAILMIND_DB_HOST:192.168.112.134}:${RETAILMIND_DB_PORT:3306}/${RETAILMIND_DB_NAME:retailmind}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${RETAILMIND_DB_USERNAME:retailmind}
+    password: ${RETAILMIND_DB_PASSWORD:}
+    hikari:
+      pool-name: RetailMindHikariPool
+      minimum-idle: 2
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      validation-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  data:
+    redis:
+      host: ${RETAILMIND_REDIS_HOST:192.168.112.134}
+      port: ${RETAILMIND_REDIS_PORT:6379}
+      password: ${RETAILMIND_REDIS_PASSWORD:}
+      database: 0
+      connect-timeout: 3s
+      timeout: 3s
+      repositories:
+        enabled: false
+
+  rabbitmq:
+    host: ${RETAILMIND_RABBITMQ_HOST:192.168.112.134}
+    port: ${RETAILMIND_RABBITMQ_PORT:5672}
+    username: ${RETAILMIND_RABBITMQ_USERNAME:retailmind}
+    password: ${RETAILMIND_RABBITMQ_PASSWORD:}
+    virtual-host: /
+    connection-timeout: 5s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+
+  jackson:
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    call-setters-on-nulls: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  health:
+    db:
+      enabled: true
+    redis:
+      enabled: true
+    rabbit:
+      enabled: true
+
+info:
+  app:
+    name: RetailMind Server
+    description: 连锁零售智能补货决策平台 Java 业务后端
+    version: 0.0.1-SNAPSHOT
+
+logging:
+  level:
+    root: info
+    com.retailmind.server: debug

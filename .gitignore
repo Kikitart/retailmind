@@ -1,0 +1,25 @@
+﻿# Java
+target/
+.idea/
+*.iml
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Vue
+node_modules/
+dist/
+.vscode/
+
+# Environment
+.env
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
