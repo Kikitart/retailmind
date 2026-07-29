@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.ReplenishmentPlanMapper">
+
+    <sql id="planColumns">
+        p.id,
+        p.plan_no,
+        p.store_id,
+        s.store_name,
+        p.created_by,
+        creator.real_name AS created_by_name,
+        p.source_type,
+        p.status,
+        p.total_items,
+        p.total_quantity,
+        p.estimated_amount,
+        p.remark,
+        p.submitted_at,
+        p.completed_at,
+        p.created_at,
+        p.updated_at
+    </sql>
+
+    <select id="selectPlanPage"
+            resultType="com.retailmind.server.dto.replenishment.ReplenishmentPlanListItemResponse">
+        SELECT
+            <include refid="planColumns"/>
+        FROM replenishment_plan p
+        INNER JOIN store s
+            ON s.id = p.store_id
+        INNER JOIN sys_user creator
+            ON creator.id = p.created_by
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    p.plan_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR p.remark LIKE CONCAT('%', #{keyword}, '%')
+                    OR s.store_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR creator.real_name LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+            <if test="storeId != null">
+                AND p.store_id = #{storeId}
+            </if>
+            <if test="createdBy != null">
+                AND p.created_by = #{createdBy}
+            </if>
+            <if test="status != null and status != ''">
+                AND p.status = #{status}
+            </if>
+            <if test="sourceType != null and sourceType != ''">
+                AND p.source_type = #{sourceType}
+            </if>
+            <if test="startDate != null">
+                AND p.created_at &gt;= CONCAT(#{startDate}, ' 00:00:00')
+            </if>
+            <if test="endDate != null">
+                AND p.created_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
+            </if>
+        </where>
+        ORDER BY p.created_at DESC, p.id DESC
+    </select>
+
+    <select id="selectPlanHeader"
+            resultType="com.retailmind.server.dto.replenishment.ReplenishmentPlanListItemResponse">
+        SELECT
+            <include refid="planColumns"/>
+        FROM replenishment_plan p
+        INNER JOIN store s
+            ON s.id = p.store_id
+        INNER JOIN sys_user creator
+            ON creator.id = p.created_by
+        WHERE p.id = #{planId}
+        LIMIT 1
+    </select>
+
+    <update id="submitIfDraft">
+        UPDATE replenishment_plan
+        SET
+            status = 'PENDING',
+            submitted_at = #{submittedAt},
+            completed_at = NULL,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{planId}
+          AND status = 'DRAFT'
+    </update>
+
+    <update id="completeIfPending">
+        UPDATE replenishment_plan
+        SET
+            status = #{targetStatus},
+            completed_at = #{completedAt},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{planId}
+          AND status = 'PENDING'
+    </update>
+
+</mapper>

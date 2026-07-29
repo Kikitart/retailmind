@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.InventoryRiskMapper">
+
+    <sql id="riskColumns">
+        i.store_id,
+        s.store_name,
+        i.product_id,
+        p.product_code,
+        p.product_name,
+        p.category_id,
+        c.category_name,
+        i.current_quantity,
+        i.in_transit_quantity,
+        i.reserved_quantity,
+        COALESCE(recent_sales.average_daily_sales, 0) AS average_daily_sales,
+        sp.supplier_id,
+        supplier.supplier_name,
+        sp.lead_time_days,
+        sp.safety_stock_days,
+        sp.pack_size,
+        sp.min_order_qty,
+        sp.purchase_price
+    </sql>
+
+    <sql id="riskJoins">
+        FROM inventory i
+        INNER JOIN store s
+            ON s.id = i.store_id
+        INNER JOIN product p
+            ON p.id = i.product_id
+        INNER JOIN product_category c
+            ON c.id = p.category_id
+        INNER JOIN supplier_product sp
+            ON sp.product_id = p.id
+           AND sp.enabled = 1
+        INNER JOIN supplier
+            ON supplier.id = sp.supplier_id
+           AND supplier.enabled = 1
+        LEFT JOIN (
+            SELECT
+                store_id,
+                product_id,
+                AVG(sale_quantity) AS average_daily_sales
+            FROM sales_daily
+            WHERE sale_date BETWEEN #{startDate} AND #{endDate}
+            GROUP BY store_id, product_id
+        ) recent_sales
+            ON recent_sales.store_id = i.store_id
+           AND recent_sales.product_id = i.product_id
+    </sql>
+
+    <select id="selectRiskSources"
+            resultType="com.retailmind.server.dto.inventory.InventoryRiskSourceRow">
+        SELECT
+            <include refid="riskColumns"/>
+        <include refid="riskJoins"/>
+        <where>
+            s.enabled = 1
+            AND p.enabled = 1
+            <if test="storeId != null">
+                AND i.store_id = #{storeId}
+            </if>
+            <if test="categoryId != null">
+                AND p.category_id = #{categoryId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    p.product_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR p.product_code LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY i.store_id ASC, i.product_id ASC
+    </select>
+
+    <select id="selectRiskSourceDetail"
+            resultType="com.retailmind.server.dto.inventory.InventoryRiskSourceRow">
+        SELECT
+            <include refid="riskColumns"/>
+        <include refid="riskJoins"/>
+        WHERE i.store_id = #{storeId}
+          AND i.product_id = #{productId}
+          AND s.enabled = 1
+          AND p.enabled = 1
+        LIMIT 1
+    </select>
+
+</mapper>

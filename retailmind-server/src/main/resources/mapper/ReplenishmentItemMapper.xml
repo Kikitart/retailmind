@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.ReplenishmentItemMapper">
+
+    <select id="selectPlanItems"
+            resultType="com.retailmind.server.dto.replenishment.ReplenishmentItemResponse">
+        SELECT
+            ri.id,
+            ri.product_id,
+            p.product_code,
+            p.product_name,
+            ri.supplier_id,
+            s.supplier_name,
+            ri.suggested_quantity,
+            ri.requested_quantity,
+            ri.approved_quantity,
+            ri.unit_purchase_price,
+            ROUND(ri.requested_quantity * ri.unit_purchase_price, 2) AS line_amount,
+            ri.reason,
+            CAST(ri.calc_snapshot AS CHAR) AS calc_snapshot
+        FROM replenishment_item ri
+        INNER JOIN product p
+            ON p.id = ri.product_id
+        INNER JOIN supplier s
+            ON s.id = ri.supplier_id
+        WHERE ri.plan_id = #{planId}
+        ORDER BY ri.id ASC
+    </select>
+
+    <update id="approveAllByPlanId">
+        UPDATE replenishment_item
+        SET
+            approved_quantity = requested_quantity,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE plan_id = #{planId}
+    </update>
+
+    <update id="rejectAllByPlanId">
+        UPDATE replenishment_item
+        SET
+            approved_quantity = 0,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE plan_id = #{planId}
+    </update>
+
+</mapper>

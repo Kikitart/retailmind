@@ -1,5 +1,6 @@
 package com.retailmind.server.controller;
 
+import com.retailmind.server.common.api.ApiResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,12 +18,11 @@ public class SystemController {
     private String applicationName;
 
     @GetMapping("/ping")
-    public Map<String, Object> ping() {
+    public ApiResponse<Map<String, Object>> ping() {
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("success", true);
         result.put("application", applicationName);
         result.put("message", "RetailMind Java service is running.");
         result.put("time", OffsetDateTime.now());
-        return result;
+        return ApiResponse.success(result);
     }
 }

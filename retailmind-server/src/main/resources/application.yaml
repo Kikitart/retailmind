@@ -11,7 +11,7 @@ spring:
     name: retailmind-server
 
   config:
-    import: optional:file:./config/application-local-secrets.yaml
+    import: file:./config/application-local-secrets.yaml
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -61,6 +61,12 @@ mybatis-plus:
     banner: false
     db-config:
       id-type: assign_id
+
+security:
+  jwt:
+    secret: ${RETAILMIND_JWT_SECRET:}
+    expiration: 2h
+    blacklist-prefix: "retailmind:auth:blacklist:"
 
 management:
   endpoints:
