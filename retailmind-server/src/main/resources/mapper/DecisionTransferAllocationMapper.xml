@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.DecisionTransferAllocationMapper">
+
+    <select id="selectBySchemeId"
+            resultType="com.retailmind.server.dto.decision.DecisionTransferAllocationResponse">
+        SELECT
+            dta.id,
+            dta.decision_item_id,
+            dta.source_store_id,
+            s.store_name AS source_store_name,
+            s.city AS source_city,
+            dta.target_store_id,
+            dta.allocated_quantity,
+            dta.pack_size,
+            dta.source_risk_type,
+            dta.source_current_quantity_snapshot,
+            dta.source_reserved_quantity_snapshot,
+            dta.source_protected_quantity,
+            dta.source_transferable_quantity,
+            dta.same_city,
+            dta.allocation_reason
+        FROM decision_transfer_allocation dta
+        INNER JOIN store s
+            ON s.id = dta.source_store_id
+        WHERE dta.scheme_id = #{schemeId}
+        ORDER BY dta.decision_item_id ASC, dta.id ASC
+    </select>
+
+</mapper>

@@ -24,6 +24,8 @@ import com.retailmind.server.dto.replenishment.ReplenishmentPlanListItemResponse
 import com.retailmind.server.dto.replenishment.ReplenishmentPlanQuery;
 import com.retailmind.server.dto.replenishment.UpdateReplenishmentPlanRequest;
 import com.retailmind.server.entity.ApprovalRecord;
+import com.retailmind.server.entity.DecisionScheme;
+import com.retailmind.server.entity.DecisionSchemeItem;
 import com.retailmind.server.entity.Product;
 import com.retailmind.server.entity.ReplenishmentItem;
 import com.retailmind.server.entity.ReplenishmentPlan;
@@ -66,6 +68,7 @@ public class ReplenishmentPlanService {
     private final ProductMapper productMapper;
     private final InventoryRiskService inventoryRiskService;
     private final ReplenishmentPlanRules rules;
+    private final BusinessEventPublisher businessEventPublisher;
     private final ObjectMapper objectMapper;
 
     public PageResponse<ReplenishmentPlanListItemResponse> queryPlans(
@@ -98,6 +101,31 @@ public class ReplenishmentPlanService {
                 result.getSize(),
                 result.getTotal()
         );
+    }
+
+    public ReplenishmentPlanDetailResponse getPlanDetailByPlanNo(String planNo) {
+        String normalizedPlanNo = normalizeText(planNo);
+        if (normalizedPlanNo == null) {
+            throw new BusinessException(
+                    ResultCode.BAD_REQUEST,
+                    "补货计划编号不能为空"
+            );
+        }
+
+        ReplenishmentPlan plan = replenishmentPlanMapper.selectOne(
+                new LambdaQueryWrapper<ReplenishmentPlan>()
+                        .eq(ReplenishmentPlan::getPlanNo, normalizedPlanNo)
+                        .last("LIMIT 1")
+        );
+
+        if (plan == null) {
+            throw new BusinessException(
+                    ResultCode.NOT_FOUND,
+                    "补货计划不存在"
+            );
+        }
+
+        return getPlanDetail(plan.getId());
     }
 
     public ReplenishmentPlanDetailResponse getPlanDetail(Long planId) {
@@ -159,6 +187,128 @@ public class ReplenishmentPlanService {
         applyTotals(plan, items);
         replenishmentPlanMapper.updateById(plan);
 
+        return getPlanDetail(plan.getId());
+    }
+
+    @Transactional
+    public ReplenishmentPlanDetailResponse createPlanFromAgent(
+            Long agentTaskId,
+            CreateReplenishmentPlanRequest request,
+            LoginUser loginUser
+    ) {
+        if (agentTaskId == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "Agent任务ID不能为空");
+        }
+
+        ReplenishmentPlan existing = replenishmentPlanMapper.selectOne(
+                new LambdaQueryWrapper<ReplenishmentPlan>()
+                        .eq(ReplenishmentPlan::getSourceType, ReplenishmentSourceType.AGENT.name())
+                        .eq(ReplenishmentPlan::getSourceTaskId, agentTaskId)
+                        .last("LIMIT 1")
+        );
+        if (existing != null) {
+            return getPlanDetail(existing.getId());
+        }
+
+        Store store = requireEnabledStore(request.storeId());
+        ensureNoDuplicateProducts(request.items());
+
+        ReplenishmentPlan plan = new ReplenishmentPlan();
+        plan.setPlanNo(generatePlanNo());
+        plan.setStoreId(store.getId());
+        plan.setCreatedBy(loginUser.getUserId());
+        plan.setSourceType(ReplenishmentSourceType.AGENT.name());
+        plan.setSourceTaskId(agentTaskId);
+        plan.setStatus(ReplenishmentPlanStatus.DRAFT.name());
+        plan.setTotalItems(0);
+        plan.setTotalQuantity(0);
+        plan.setEstimatedAmount(BigDecimal.ZERO);
+        plan.setRemark(normalizeText(request.remark()));
+        replenishmentPlanMapper.insert(plan);
+
+        List<ReplenishmentItem> items = buildPlanItems(
+                plan.getId(),
+                store.getId(),
+                request.items()
+        );
+        items.forEach(replenishmentItemMapper::insert);
+        applyTotals(plan, items);
+        replenishmentPlanMapper.updateById(plan);
+        return getPlanDetail(plan.getId());
+    }
+
+    @Transactional
+    public ReplenishmentPlanDetailResponse createPlanFromDecisionScheme(
+            DecisionScheme scheme,
+            List<DecisionSchemeItem> decisionItems,
+            LoginUser loginUser
+    ) {
+        Store store = requireEnabledStore(scheme.getStoreId());
+        if (decisionItems == null || decisionItems.isEmpty()) {
+            throw new BusinessException(
+                    ResultCode.BAD_REQUEST,
+                    "决策方案没有可转换的已分配商品"
+            );
+        }
+
+        ReplenishmentPlan plan = new ReplenishmentPlan();
+        plan.setPlanNo(generatePlanNo());
+        plan.setStoreId(store.getId());
+        plan.setCreatedBy(loginUser.getUserId());
+        plan.setSourceType(ReplenishmentSourceType.DECISION.name());
+        plan.setSourceTaskId(null);
+        plan.setStatus(ReplenishmentPlanStatus.DRAFT.name());
+        plan.setTotalItems(0);
+        plan.setTotalQuantity(0);
+        plan.setEstimatedAmount(BigDecimal.ZERO);
+        plan.setRemark(buildDecisionPlanRemark(scheme));
+        replenishmentPlanMapper.insert(plan);
+
+        Set<Long> productIds = new HashSet<>();
+        List<ReplenishmentItem> items = new ArrayList<>();
+        for (DecisionSchemeItem decisionItem : decisionItems) {
+            if (!productIds.add(decisionItem.getProductId())) {
+                throw new BusinessException(
+                        ResultCode.BAD_REQUEST,
+                        "决策方案中存在重复商品ID " + decisionItem.getProductId()
+                );
+            }
+
+            Product product = productMapper.selectById(decisionItem.getProductId());
+            if (product == null || !Boolean.TRUE.equals(product.getEnabled())) {
+                throw new BusinessException(
+                        ResultCode.BAD_REQUEST,
+                        "商品ID " + decisionItem.getProductId() + " 不存在或已停用"
+                );
+            }
+
+            int requestedQuantity = decisionItem.getPurchaseQuantity() != null
+                    ? decisionItem.getPurchaseQuantity()
+                    : decisionItem.getAllocatedQuantity() == null
+                    ? 0
+                    : decisionItem.getAllocatedQuantity();
+            rules.validateRequestedQuantity(
+                    requestedQuantity,
+                    decisionItem.getMinOrderQty(),
+                    decisionItem.getPackSize()
+            );
+
+            ReplenishmentItem item = new ReplenishmentItem();
+            item.setPlanId(plan.getId());
+            item.setProductId(decisionItem.getProductId());
+            item.setSupplierId(decisionItem.getSupplierId());
+            item.setSuggestedQuantity(decisionItem.getSuggestedQuantity());
+            item.setRequestedQuantity(requestedQuantity);
+            item.setApprovedQuantity(null);
+            item.setUnitPurchasePrice(decisionItem.getUnitPurchasePrice());
+            item.setReason(decisionItem.getRiskReason());
+            item.setCalcSnapshot(decisionItem.getCalcSnapshot());
+            replenishmentItemMapper.insert(item);
+            items.add(item);
+        }
+
+        applyTotals(plan, items);
+        replenishmentPlanMapper.updateById(plan);
         return getPlanDetail(plan.getId());
     }
 
@@ -247,6 +397,7 @@ public class ReplenishmentPlanService {
                 ApprovalActionType.SUBMIT,
                 "提交采购审批"
         );
+        businessEventPublisher.publishPlanSubmitted(plan);
 
         return getPlanDetail(planId);
     }
@@ -281,6 +432,7 @@ public class ReplenishmentPlanService {
                 ApprovalActionType.APPROVE,
                 request.opinion().trim()
         );
+        businessEventPublisher.publishPlanApproved(plan);
 
         return getPlanDetail(planId);
     }
@@ -315,6 +467,7 @@ public class ReplenishmentPlanService {
                 ApprovalActionType.REJECT,
                 request.opinion().trim()
         );
+        businessEventPublisher.publishPlanRejected(plan);
 
         return getPlanDetail(planId);
     }
@@ -453,8 +606,17 @@ public class ReplenishmentPlanService {
         snapshot.put("storeId", item.getStoreId());
         snapshot.put("productId", item.getProductId());
         snapshot.put("riskLevel", item.getRiskLevel().name());
+        snapshot.put("riskType", item.getRiskType().name());
+        snapshot.put("severity", item.getSeverity().name());
         snapshot.put("availableQuantity", item.getAvailableQuantity());
+        snapshot.put("salesLast7Days", item.getSalesLast7Days());
+        snapshot.put("salesLast14Days", item.getSalesLast14Days());
+        snapshot.put("salesLast30Days", item.getSalesLast30Days());
         snapshot.put("averageDailySales", item.getAverageDailySales());
+        snapshot.put("forecastMethod", item.getForecastMethod().name());
+        snapshot.put("forecastHorizonDays", item.getForecastHorizonDays());
+        snapshot.put("forecastDemand", item.getForecastDemand());
+        snapshot.put("expectedStockAtHorizon", item.getExpectedStockAtHorizon());
         snapshot.put("sellableDays", item.getSellableDays());
         snapshot.put("leadTimeDays", item.getLeadTimeDays());
         snapshot.put("safetyStockDays", item.getSafetyStockDays());
@@ -480,6 +642,13 @@ public class ReplenishmentPlanService {
     ) {
         String normalized = normalizeText(requestedReason);
         return normalized == null ? calculatedReason : normalized;
+    }
+
+    private String buildDecisionPlanRemark(DecisionScheme scheme) {
+        String base = "由智能决策方案 " + scheme.getSchemeNo() + " 批量转换";
+        String schemeRemark = normalizeText(scheme.getRemark());
+        String remark = schemeRemark == null ? base : base + "；" + schemeRemark;
+        return remark.length() <= 500 ? remark : remark.substring(0, 500);
     }
 
     private String generatePlanNo() {
@@ -549,7 +718,7 @@ public class ReplenishmentPlanService {
         } catch (IllegalArgumentException exception) {
             throw new BusinessException(
                     ResultCode.BAD_REQUEST,
-                    "sourceType仅支持 MANUAL、AGENT"
+                    "sourceType仅支持 MANUAL、DECISION、AGENT"
             );
         }
     }

@@ -5,6 +5,10 @@ public record InventoryRiskSummaryResponse(
         long high,
         long medium,
         long low,
-        long noSales
+        long noSales,
+        long stockout,
+        long lowStock,
+        long normal,
+        long overstock
 ) {
 }

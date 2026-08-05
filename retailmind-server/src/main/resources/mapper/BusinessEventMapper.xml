@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.BusinessEventMapper">
+
+    <select id="selectRetryableIds" resultType="long">
+        SELECT id
+        FROM business_event_outbox
+        WHERE status IN ('PENDING','FAILED')
+          AND retry_count &lt; 10
+          AND (next_retry_at IS NULL OR next_retry_at &lt;= #{now})
+        ORDER BY created_at ASC, id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="markPublished">
+        UPDATE business_event_outbox
+        SET status = 'PUBLISHED',
+            published_at = #{publishedAt},
+            error_message = NULL,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND status &lt;&gt; 'PUBLISHED'
+    </update>
+
+    <update id="markFailed">
+        UPDATE business_event_outbox
+        SET status = 'FAILED',
+            retry_count = #{retryCount},
+            next_retry_at = #{nextRetryAt},
+            error_message = #{errorMessage},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND status &lt;&gt; 'PUBLISHED'
+    </update>
+
+</mapper>

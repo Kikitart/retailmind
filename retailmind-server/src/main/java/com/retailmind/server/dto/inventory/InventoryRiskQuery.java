@@ -16,6 +16,21 @@ public class InventoryRiskQuery {
 
     private Long storeId;
     private Long categoryId;
+
+    /** 兼容旧版筛选：HIGH、MEDIUM、LOW、NO_SALES。 */
     private String riskLevel;
+
+    /** 新版风险类型：STOCKOUT、LOW_STOCK、NORMAL、OVERSTOCK、NO_SALES。 */
+    private String riskType;
+
+    /** 新版严重程度：HIGH、MEDIUM、LOW。 */
+    private String severity;
+
+    /** MOVING_AVERAGE 或 WEIGHTED_MOVING_AVERAGE，默认移动平均。 */
+    private String forecastMethod;
+
+    /** 仅支持7或14，默认7。 */
+    private Integer horizonDays;
+
     private String keyword;
 }

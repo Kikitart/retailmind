@@ -1,25 +1,54 @@
-﻿# Java
-target/
+﻿# IntelliJ IDEA / VS Code
 .idea/
+.vscode/
 *.iml
 
+# Java / Maven
+**/target/
+*.class
+
 # Python
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+*.py[cod]
 .venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+venv/
 
-# Vue
-node_modules/
-dist/
-.vscode/
+# Vue / Node
+**/node_modules/
+**/dist/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
 
-# Environment
+# Environment variables
 .env
-*.log
+**/.env
+**/.env.local
+**/.env.*.local
 
-# OS
+# Allow example environment files
+!**/.env.example
+
+# Java local secret configuration
+**/application-local-secrets.yml
+**/application-local-secrets.yaml
+**/application-local.yml
+**/application-local.yaml
+
+# Logs and runtime files
+*.log
+logs/
+coverage/
+
+# Local service data
+qdrant_storage/
+minio-data/
+redis-data/
+mysql-data/
+
+# Operating system
 .DS_Store
 Thumbs.db

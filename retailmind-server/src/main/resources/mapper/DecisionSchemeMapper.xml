@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.DecisionSchemeMapper">
+
+    <sql id="schemeColumns">
+        ds.id,
+        ds.scheme_no,
+        ds.store_id,
+        s.store_name,
+        ds.category_id,
+        pc.category_name,
+        ds.risk_type,
+        ds.only_high_risk,
+        ds.forecast_horizon_days,
+        ds.forecast_method,
+        ds.budget_limit,
+        ds.prefer_transfer,
+        ds.fulfillment_mode,
+        ds.status,
+        ds.total_candidates,
+        ds.selected_items,
+        ds.unmet_items,
+        ds.total_suggested_quantity,
+        ds.total_allocated_quantity,
+        ds.suggested_amount,
+        ds.allocated_amount,
+        ds.remaining_budget,
+        ds.created_by,
+        creator.real_name AS created_by_name,
+        ds.converted_plan_id,
+        rp.plan_no AS converted_plan_no,
+        ds.converted_transfer_order_count,
+        ds.remark,
+        ds.decision_note,
+        ds.converted_at,
+        ds.created_at,
+        ds.updated_at
+    </sql>
+
+    <select id="selectSchemePage"
+            resultType="com.retailmind.server.dto.decision.DecisionSchemeListItemResponse">
+        SELECT
+            <include refid="schemeColumns"/>
+        FROM decision_scheme ds
+        INNER JOIN store s
+            ON s.id = ds.store_id
+        INNER JOIN sys_user creator
+            ON creator.id = ds.created_by
+        LEFT JOIN product_category pc
+            ON pc.id = ds.category_id
+        LEFT JOIN replenishment_plan rp
+            ON rp.id = ds.converted_plan_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    ds.scheme_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR ds.remark LIKE CONCAT('%', #{keyword}, '%')
+                    OR s.store_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR creator.real_name LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+            <if test="storeId != null">
+                AND ds.store_id = #{storeId}
+            </if>
+            <if test="createdBy != null">
+                AND ds.created_by = #{createdBy}
+            </if>
+            <if test="status != null and status != ''">
+                AND ds.status = #{status}
+            </if>
+            <if test="startDate != null">
+                AND ds.created_at &gt;= CONCAT(#{startDate}, ' 00:00:00')
+            </if>
+            <if test="endDate != null">
+                AND ds.created_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
+            </if>
+        </where>
+        ORDER BY ds.created_at DESC, ds.id DESC
+    </select>
+
+    <select id="selectSchemeHeader"
+            resultType="com.retailmind.server.dto.decision.DecisionSchemeListItemResponse">
+        SELECT
+            <include refid="schemeColumns"/>,
+            CAST(ds.generation_snapshot AS CHAR) AS generation_snapshot
+        FROM decision_scheme ds
+        INNER JOIN store s
+            ON s.id = ds.store_id
+        INNER JOIN sys_user creator
+            ON creator.id = ds.created_by
+        LEFT JOIN product_category pc
+            ON pc.id = ds.category_id
+        LEFT JOIN replenishment_plan rp
+            ON rp.id = ds.converted_plan_id
+        WHERE ds.id = #{schemeId}
+        LIMIT 1
+    </select>
+
+    <select id="selectForUpdate"
+            resultType="com.retailmind.server.entity.DecisionScheme">
+        SELECT *
+        FROM decision_scheme
+        WHERE id = #{schemeId}
+        FOR UPDATE
+    </select>
+
+    <update id="markConvertedIfDraft">
+        UPDATE decision_scheme
+        SET
+            status = 'CONVERTED',
+            converted_plan_id = #{convertedPlanId},
+            converted_transfer_order_count = #{convertedTransferOrderCount},
+            converted_at = #{convertedAt},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{schemeId}
+          AND status = 'DRAFT'
+    </update>
+
+</mapper>

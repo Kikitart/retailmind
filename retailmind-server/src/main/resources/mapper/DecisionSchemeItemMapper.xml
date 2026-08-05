@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.DecisionSchemeItemMapper">
+
+    <select id="selectSchemeItems"
+            resultType="com.retailmind.server.dto.decision.DecisionSchemeItemResponse">
+        SELECT
+            dsi.id,
+            dsi.product_id,
+            p.product_code,
+            p.product_name,
+            dsi.supplier_id,
+            s.supplier_name,
+            dsi.priority_rank,
+            dsi.risk_type,
+            dsi.severity,
+            dsi.sellable_days,
+            dsi.forecast_daily_average,
+            dsi.forecast_demand,
+            dsi.available_quantity,
+            dsi.suggested_quantity,
+            dsi.allocated_quantity,
+            dsi.transfer_quantity,
+            dsi.purchase_quantity,
+            dsi.source_store_count,
+            dsi.unmet_quantity,
+            dsi.pack_size,
+            dsi.min_order_qty,
+            dsi.unit_purchase_price,
+            dsi.suggested_amount,
+            dsi.allocated_amount,
+            dsi.allocation_status,
+            dsi.fulfillment_type,
+            dsi.risk_reason,
+            dsi.priority_reason,
+            dsi.allocation_reason,
+            CAST(dsi.calc_snapshot AS CHAR) AS calc_snapshot,
+            dsi.created_at,
+            dsi.updated_at
+        FROM decision_scheme_item dsi
+        INNER JOIN product p
+            ON p.id = dsi.product_id
+        INNER JOIN supplier s
+            ON s.id = dsi.supplier_id
+        WHERE dsi.scheme_id = #{schemeId}
+        ORDER BY dsi.priority_rank ASC, dsi.id ASC
+    </select>
+
+</mapper>

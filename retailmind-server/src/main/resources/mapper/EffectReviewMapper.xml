@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.EffectReviewMapper">
+
+    <sql id="forecastFilters">
+        <if test="storeId != null">
+            AND df.store_id = #{storeId}
+        </if>
+        <if test="productId != null">
+            AND df.product_id = #{productId}
+        </if>
+        <if test="method != null and method != ''">
+            AND df.method = #{method}
+        </if>
+        <if test="horizonDays != null">
+            AND df.horizon_days = #{horizonDays}
+        </if>
+        <if test="startDate != null">
+            AND df.forecast_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND df.forecast_date &lt;= #{endDate}
+        </if>
+    </sql>
+
+    <select id="selectForecastAccuracyPage"
+            resultType="com.retailmind.server.dto.review.ForecastAccuracyRecordResponse">
+        SELECT
+            fe.id AS evaluation_id,
+            df.id AS forecast_id,
+            df.store_id,
+            st.store_name,
+            df.product_id,
+            p.product_code,
+            p.product_name,
+            df.forecast_date,
+            DATE_SUB(DATE_ADD(df.forecast_date, INTERVAL df.horizon_days DAY), INTERVAL 1 DAY) AS forecast_end_date,
+            df.horizon_days,
+            df.method,
+            df.forecast_quantity,
+            fe.actual_quantity,
+            fe.absolute_error,
+            fe.percentage_error,
+            fe.evaluated_at
+        FROM forecast_evaluation fe
+        INNER JOIN demand_forecast df ON df.id = fe.forecast_id
+        INNER JOIN store st ON st.id = df.store_id
+        INNER JOIN product p ON p.id = df.product_id
+        WHERE 1 = 1
+        <include refid="forecastFilters"/>
+        ORDER BY fe.evaluated_at DESC, fe.id DESC
+    </select>
+
+    <select id="selectForecastAccuracySummary"
+            resultType="com.retailmind.server.dto.review.ForecastAccuracyAggregateRow">
+        SELECT
+            COUNT(*) AS evaluated_count,
+            COALESCE(SUM(df.forecast_quantity), 0) AS total_forecast_quantity,
+            COALESCE(SUM(fe.actual_quantity), 0) AS total_actual_quantity,
+            COALESCE(ROUND(AVG(fe.absolute_error), 2), 0) AS mae,
+            COALESCE(ROUND(AVG(fe.percentage_error), 2), 0) AS mape,
+            COUNT(fe.percentage_error) AS mape_sample_count,
+            SUM(CASE WHEN fe.percentage_error IS NULL THEN 1 ELSE 0 END) AS zero_actual_excluded_count
+        FROM forecast_evaluation fe
+        INNER JOIN demand_forecast df ON df.id = fe.forecast_id
+        WHERE 1 = 1
+        <include refid="forecastFilters"/>
+    </select>
+
+    <select id="selectDecisionAdoptionRows"
+            resultType="com.retailmind.server.dto.review.DecisionAdoptionItemResponse">
+        SELECT
+            ds.id AS scheme_id,
+            ds.scheme_no,
+            ds.store_id,
+            st.store_name,
+            ds.created_by,
+            u.real_name AS created_by_name,
+            ds.status,
+            COALESCE((
+                SELECT COUNT(*)
+                FROM decision_scheme_item dsi
+                WHERE dsi.scheme_id = ds.id
+            ), 0) AS suggested_item_count,
+            CASE WHEN ds.status = 'CONVERTED' THEN COALESCE((
+                SELECT COUNT(*)
+                FROM decision_scheme_item dsi
+                WHERE dsi.scheme_id = ds.id
+                  AND dsi.allocated_quantity &gt; 0
+            ), 0) ELSE 0 END AS adopted_item_count,
+            COALESCE((
+                SELECT SUM(dsi.suggested_quantity)
+                FROM decision_scheme_item dsi
+                WHERE dsi.scheme_id = ds.id
+            ), 0) AS suggested_quantity,
+            CASE WHEN ds.status = 'CONVERTED' THEN COALESCE((
+                SELECT SUM(dsi.allocated_quantity)
+                FROM decision_scheme_item dsi
+                WHERE dsi.scheme_id = ds.id
+            ), 0) ELSE 0 END AS adopted_quantity,
+            CASE WHEN ds.status = 'CONVERTED' THEN COALESCE((
+                SELECT SUM(dsi.transfer_quantity)
+                FROM decision_scheme_item dsi
+                WHERE dsi.scheme_id = ds.id
+            ), 0) ELSE 0 END AS transfer_planned_quantity,
+            CASE WHEN ds.status = 'CONVERTED' THEN COALESCE((
+                SELECT SUM(dsi.purchase_quantity)
+                FROM decision_scheme_item dsi
+                WHERE dsi.scheme_id = ds.id
+            ), 0) ELSE 0 END AS purchase_planned_quantity,
+            COALESCE((
+                SELECT SUM(toi.received_quantity)
+                FROM transfer_order t
+                INNER JOIN transfer_order_item toi ON toi.transfer_order_id = t.id
+                WHERE t.decision_scheme_id = ds.id
+            ), 0) AS transfer_received_quantity,
+            COALESCE((
+                SELECT SUM(poi.received_quantity)
+                FROM purchase_order po
+                INNER JOIN purchase_order_item poi ON poi.purchase_order_id = po.id
+                WHERE po.replenishment_plan_id = ds.converted_plan_id
+            ), 0) AS purchase_received_quantity,
+            ds.converted_plan_id,
+            ds.converted_transfer_order_count,
+            ds.created_at,
+            ds.converted_at
+        FROM decision_scheme ds
+        INNER JOIN store st ON st.id = ds.store_id
+        INNER JOIN sys_user u ON u.id = ds.created_by
+        <where>
+            <if test="storeId != null">
+                AND ds.store_id = #{storeId}
+            </if>
+            <if test="createdBy != null">
+                AND ds.created_by = #{createdBy}
+            </if>
+            <if test="startDate != null">
+                AND ds.created_at &gt;= CONCAT(#{startDate}, ' 00:00:00')
+            </if>
+            <if test="endDate != null">
+                AND ds.created_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
+            </if>
+        </where>
+        ORDER BY ds.created_at DESC, ds.id DESC
+    </select>
+
+</mapper>

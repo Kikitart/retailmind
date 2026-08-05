@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.BusinessEventFailureLogMapper">
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO business_event_failure_log (
+            event_id,
+            event_type,
+            queue_name,
+            retry_count,
+            error_message,
+            payload_json,
+            failed_at,
+            created_at
+        ) VALUES (
+            #{eventId},
+            #{eventType},
+            #{queueName},
+            #{retryCount},
+            #{errorMessage},
+            #{payloadJson},
+            #{failedAt},
+            #{createdAt}
+        )
+    </insert>
+
+</mapper>

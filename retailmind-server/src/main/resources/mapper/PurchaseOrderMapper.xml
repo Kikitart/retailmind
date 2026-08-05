@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.PurchaseOrderMapper">
+
+    <sql id="orderColumns">
+        po.id,
+        po.purchase_no,
+        po.replenishment_plan_id,
+        rp.plan_no AS replenishment_plan_no,
+        rp.created_by AS plan_created_by,
+        po.store_id,
+        st.store_name,
+        po.supplier_id,
+        sp.supplier_name,
+        po.status,
+        po.total_items,
+        po.total_quantity,
+        po.received_quantity,
+        (po.total_quantity - po.received_quantity) AS remaining_quantity,
+        po.total_amount,
+        po.created_by,
+        creator.real_name AS created_by_name,
+        po.supplier_confirmation_no,
+        po.shipment_no,
+        po.expected_arrival_date,
+        po.remark,
+        po.confirmed_at,
+        po.shipped_at,
+        po.received_at,
+        po.cancelled_at,
+        po.created_at,
+        po.updated_at
+    </sql>
+
+    <select id="selectOrderPage"
+            resultType="com.retailmind.server.dto.purchase.PurchaseOrderListItemResponse">
+        SELECT
+            <include refid="orderColumns"/>
+        FROM purchase_order po
+        INNER JOIN replenishment_plan rp ON rp.id = po.replenishment_plan_id
+        INNER JOIN store st ON st.id = po.store_id
+        INNER JOIN supplier sp ON sp.id = po.supplier_id
+        INNER JOIN sys_user creator ON creator.id = po.created_by
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    po.purchase_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR rp.plan_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR st.store_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR sp.supplier_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR po.supplier_confirmation_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR po.shipment_no LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+            <if test="replenishmentPlanId != null">
+                AND po.replenishment_plan_id = #{replenishmentPlanId}
+            </if>
+            <if test="storeId != null">
+                AND po.store_id = #{storeId}
+            </if>
+            <if test="supplierId != null">
+                AND po.supplier_id = #{supplierId}
+            </if>
+            <if test="status != null and status != ''">
+                AND po.status = #{status}
+            </if>
+            <if test="planCreatedBy != null">
+                AND rp.created_by = #{planCreatedBy}
+            </if>
+            <if test="startDate != null">
+                AND po.created_at &gt;= CONCAT(#{startDate}, ' 00:00:00')
+            </if>
+            <if test="endDate != null">
+                AND po.created_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
+            </if>
+        </where>
+        ORDER BY po.created_at DESC, po.id DESC
+    </select>
+
+    <select id="selectOrderHeader"
+            resultType="com.retailmind.server.dto.purchase.PurchaseOrderListItemResponse">
+        SELECT
+            <include refid="orderColumns"/>
+        FROM purchase_order po
+        INNER JOIN replenishment_plan rp ON rp.id = po.replenishment_plan_id
+        INNER JOIN store st ON st.id = po.store_id
+        INNER JOIN supplier sp ON sp.id = po.supplier_id
+        INNER JOIN sys_user creator ON creator.id = po.created_by
+        WHERE po.id = #{orderId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByReplenishmentPlanId"
+            resultType="com.retailmind.server.entity.PurchaseOrder">
+        SELECT *
+        FROM purchase_order
+        WHERE replenishment_plan_id = #{replenishmentPlanId}
+        ORDER BY supplier_id ASC, id ASC
+    </select>
+
+    <update id="confirmIfCreated">
+        UPDATE purchase_order
+        SET status = 'CONFIRMED',
+            confirmed_by = #{confirmedBy},
+            supplier_confirmation_no = #{supplierConfirmationNo},
+            expected_arrival_date = #{expectedArrivalDate},
+            remark = COALESCE(#{remark}, remark),
+            confirmed_at = #{confirmedAt},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId}
+          AND status = 'CREATED'
+    </update>
+
+    <update id="shipIfConfirmed">
+        UPDATE purchase_order
+        SET status = 'SHIPPED',
+            shipment_no = #{shipmentNo},
+            remark = COALESCE(#{remark}, remark),
+            shipped_at = #{shippedAt},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId}
+          AND status = 'CONFIRMED'
+    </update>
+
+    <update id="updateReceiptIfReceivable">
+        UPDATE purchase_order
+        SET status = #{targetStatus},
+            received_quantity = #{receivedQuantity},
+            received_at = CASE
+                WHEN #{targetStatus} = 'RECEIVED' THEN #{receivedAt}
+                ELSE received_at
+            END,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId}
+          AND status IN ('SHIPPED', 'PARTIALLY_RECEIVED')
+    </update>
+
+    <update id="cancelIfNotShipped">
+        UPDATE purchase_order
+        SET status = 'CANCELLED',
+            cancelled_by = #{cancelledBy},
+            cancelled_at = #{cancelledAt},
+            remark = COALESCE(#{remark}, remark),
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId}
+          AND status IN ('CREATED', 'CONFIRMED')
+    </update>
+
+</mapper>

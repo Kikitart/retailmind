@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.ReplenishmentEffectMapper">
+
+    <sql id="effectColumns">
+        re.id,
+        re.replenishment_plan_id,
+        rp.plan_no AS replenishment_plan_no,
+        re.replenishment_item_id,
+        re.decision_scheme_id,
+        ds.scheme_no AS decision_scheme_no,
+        re.decision_scheme_item_id,
+        re.store_id,
+        st.store_name,
+        re.product_id,
+        p.product_code,
+        p.product_name,
+        re.before_risk_type,
+        re.before_severity,
+        re.after_risk_type,
+        re.after_severity,
+        re.suggested_quantity,
+        re.requested_quantity,
+        re.approved_quantity,
+        re.transfer_planned_quantity,
+        re.purchase_received_quantity,
+        re.transfer_received_quantity,
+        re.actual_received_quantity,
+        re.expected_execution_quantity,
+        re.quantity_deviation,
+        re.request_deviation,
+        re.approval_deviation,
+        re.still_shortage,
+        re.overstock,
+        re.review_status,
+        CAST(re.review_snapshot AS CHAR) AS review_snapshot,
+        re.evaluated_at,
+        re.created_at,
+        re.updated_at
+    </sql>
+
+    <select id="selectEffectPage"
+            resultType="com.retailmind.server.dto.review.ReplenishmentEffectResponse">
+        SELECT <include refid="effectColumns"/>
+        FROM replenishment_effect re
+        INNER JOIN replenishment_plan rp ON rp.id = re.replenishment_plan_id
+        INNER JOIN store st ON st.id = re.store_id
+        INNER JOIN product p ON p.id = re.product_id
+        LEFT JOIN decision_scheme ds ON ds.id = re.decision_scheme_id
+        <where>
+            <if test="replenishmentPlanId != null">
+                AND re.replenishment_plan_id = #{replenishmentPlanId}
+            </if>
+            <if test="storeId != null">
+                AND re.store_id = #{storeId}
+            </if>
+            <if test="productId != null">
+                AND re.product_id = #{productId}
+            </if>
+            <if test="reviewStatus != null and reviewStatus != ''">
+                AND re.review_status = #{reviewStatus}
+            </if>
+            <if test="stillShortage != null">
+                AND re.still_shortage = #{stillShortage}
+            </if>
+            <if test="overstock != null">
+                AND re.overstock = #{overstock}
+            </if>
+            <if test="planCreatedBy != null">
+                AND rp.created_by = #{planCreatedBy}
+            </if>
+            <if test="startDate != null">
+                AND re.evaluated_at &gt;= CONCAT(#{startDate}, ' 00:00:00')
+            </if>
+            <if test="endDate != null">
+                AND re.evaluated_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
+            </if>
+        </where>
+        ORDER BY re.evaluated_at DESC, re.id DESC
+    </select>
+
+    <select id="selectPlanEffects"
+            resultType="com.retailmind.server.dto.review.ReplenishmentEffectResponse">
+        SELECT <include refid="effectColumns"/>
+        FROM replenishment_effect re
+        INNER JOIN replenishment_plan rp ON rp.id = re.replenishment_plan_id
+        INNER JOIN store st ON st.id = re.store_id
+        INNER JOIN product p ON p.id = re.product_id
+        LEFT JOIN decision_scheme ds ON ds.id = re.decision_scheme_id
+        WHERE re.replenishment_plan_id = #{planId}
+        ORDER BY re.id ASC
+    </select>
+
+    <select id="selectDecisionLink"
+            resultType="com.retailmind.server.dto.review.DecisionSchemeEffectLink">
+        SELECT
+            ds.id AS scheme_id,
+            ds.scheme_no,
+            dsi.id AS decision_item_id,
+            COALESCE(dsi.transfer_quantity, 0) AS transfer_quantity,
+            COALESCE(dsi.purchase_quantity, 0) AS purchase_quantity
+        FROM decision_scheme ds
+        INNER JOIN decision_scheme_item dsi ON dsi.scheme_id = ds.id
+        WHERE ds.converted_plan_id = #{planId}
+          AND dsi.product_id = #{productId}
+        ORDER BY ds.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPurchaseReceivedQuantity" resultType="java.lang.Integer">
+        SELECT COALESCE(SUM(poi.received_quantity), 0)
+        FROM purchase_order_item poi
+        WHERE poi.replenishment_item_id = #{replenishmentItemId}
+    </select>
+
+    <select id="selectTransferReceivedQuantity" resultType="java.lang.Integer">
+        SELECT COALESCE(SUM(toi.received_quantity), 0)
+        FROM transfer_order t
+        INNER JOIN transfer_order_item toi ON toi.transfer_order_id = t.id
+        WHERE t.decision_scheme_id = #{schemeId}
+          AND toi.product_id = #{productId}
+    </select>
+
+</mapper>

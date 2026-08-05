@@ -22,6 +22,7 @@ class InventoryRiskCalculatorTest {
                         BigDecimal.TEN,
                         5,
                         2,
+                        7,
                         20,
                         40
                 )
@@ -43,6 +44,7 @@ class InventoryRiskCalculatorTest {
                         BigDecimal.TEN,
                         5,
                         2,
+                        7,
                         10,
                         40
                 )
@@ -64,6 +66,7 @@ class InventoryRiskCalculatorTest {
                         BigDecimal.TEN,
                         5,
                         2,
+                        7,
                         20,
                         40
                 )
@@ -72,6 +75,48 @@ class InventoryRiskCalculatorTest {
         assertEquals(InventoryRiskLevel.LOW, result.riskLevel());
         assertEquals(0, result.rawReplenishmentQuantity());
         assertEquals(0, result.finalReplenishmentQuantity());
+    }
+
+    @Test
+    void shouldUsePlanningHorizonWhenItIsLongerThanLeadTimeAndSafetyStock() {
+        InventoryRiskCalculationResult result = calculator.calculate(
+                new InventoryRiskCalculationInput(
+                        48,
+                        0,
+                        0,
+                        new BigDecimal("7.36"),
+                        4,
+                        2,
+                        7,
+                        6,
+                        6
+                )
+        );
+
+        assertEquals(7, result.targetStockDays());
+        assertEquals(4, result.rawReplenishmentQuantity());
+        assertEquals(6, result.finalReplenishmentQuantity());
+    }
+
+    @Test
+    void shouldKeepLongerBusinessProtectionPeriodWhenItExceedsPlanningHorizon() {
+        InventoryRiskCalculationResult result = calculator.calculate(
+                new InventoryRiskCalculationInput(
+                        60,
+                        0,
+                        0,
+                        BigDecimal.TEN,
+                        8,
+                        2,
+                        7,
+                        10,
+                        10
+                )
+        );
+
+        assertEquals(10, result.targetStockDays());
+        assertEquals(40, result.rawReplenishmentQuantity());
+        assertEquals(40, result.finalReplenishmentQuantity());
     }
 
     @Test
@@ -84,6 +129,7 @@ class InventoryRiskCalculatorTest {
                         BigDecimal.ZERO,
                         5,
                         2,
+                        7,
                         20,
                         40
                 )

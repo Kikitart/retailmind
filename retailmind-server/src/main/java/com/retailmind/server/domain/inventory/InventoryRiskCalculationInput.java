@@ -9,6 +9,7 @@ public record InventoryRiskCalculationInput(
         BigDecimal averageDailySales,
         int leadTimeDays,
         int safetyStockDays,
+        int planningHorizonDays,
         int packSize,
         int minOrderQty
 ) {

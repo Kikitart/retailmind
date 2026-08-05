@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retailmind-agent"
+version = "0.1.0"
+description = "RetailMind FastAPI + LangGraph + DeepSeek + Qdrant Agent service"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi==0.139.2",
+  "uvicorn[standard]==0.35.0",
+  "pydantic==2.11.9",
+  "pydantic-settings==2.14.2",
+  "httpx==0.28.1",
+  "langgraph==1.2.9",
+  "langgraph-checkpoint-sqlite==3.1.0",
+  "qdrant-client==1.18.0",
+  "redis==6.4.0",
+  "python-dotenv==1.1.1",
+  "orjson==3.11.9",
+  "tenacity==9.1.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.4.2",
+  "pytest-cov==7.0.0",
+  "ruff==0.12.11",
+  "mypy==1.17.1",
+]
+redis-checkpoint = [
+  "langgraph-checkpoint-redis==0.5.1",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]

@@ -13,6 +13,7 @@ public record InventoryRiskDetailResponse(
         BigDecimal expectedDemand,
         int quantityAfterMinimumOrder,
         String riskReason,
+        String forecastCalculationDescription,
         List<String> calculationSteps
 ) {
 }

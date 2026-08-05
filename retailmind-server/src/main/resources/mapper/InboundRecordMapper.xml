@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.InboundRecordMapper">
+
+    <select id="selectByIdempotencyKey"
+            resultType="com.retailmind.server.entity.InboundRecord">
+        SELECT *
+        FROM inbound_record
+        WHERE idempotency_key = #{idempotencyKey}
+        LIMIT 1
+    </select>
+
+    <select id="selectOrderRecords"
+            resultType="com.retailmind.server.dto.purchase.InboundRecordResponse">
+        SELECT
+            ir.id,
+            ir.inbound_no,
+            ir.purchase_order_id,
+            ir.idempotency_key,
+            ir.total_received_quantity,
+            ir.received_by,
+            u.real_name AS received_by_name,
+            ir.remark,
+            CAST(ir.detail_json AS CHAR) AS detail_json,
+            ir.received_at,
+            ir.created_at
+        FROM inbound_record ir
+        INNER JOIN sys_user u ON u.id = ir.received_by
+        WHERE ir.purchase_order_id = #{orderId}
+        ORDER BY ir.id ASC
+    </select>
+
+</mapper>

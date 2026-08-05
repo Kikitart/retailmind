@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.TransferActionLogMapper">
+
+    <select id="selectOrderLogs"
+            resultType="com.retailmind.server.dto.transfer.TransferActionLogResponse">
+        SELECT
+            tal.id,
+            tal.action_type,
+            tal.from_status,
+            tal.to_status,
+            tal.operator_id,
+            u.real_name AS operator_name,
+            tal.comment,
+            tal.created_at
+        FROM transfer_action_log tal
+        INNER JOIN sys_user u
+            ON u.id = tal.operator_id
+        WHERE tal.transfer_order_id = #{orderId}
+        ORDER BY tal.id ASC
+    </select>
+
+</mapper>

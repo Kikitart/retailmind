@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -32,10 +33,17 @@ public class InventoryRiskController {
     @GetMapping("/{storeId}/{productId}")
     public ApiResponse<InventoryRiskDetailResponse> riskDetail(
             @PathVariable Long storeId,
-            @PathVariable Long productId
+            @PathVariable Long productId,
+            @RequestParam(required = false) Integer horizonDays,
+            @RequestParam(required = false) String forecastMethod
     ) {
         return ApiResponse.success(
-                inventoryRiskService.getRiskDetail(storeId, productId)
+                inventoryRiskService.getRiskDetail(
+                        storeId,
+                        productId,
+                        horizonDays,
+                        forecastMethod
+                )
         );
     }
 }

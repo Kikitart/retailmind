@@ -25,7 +25,11 @@ public class InventoryRiskCalculator {
                 ? BigDecimal.ZERO
                 : input.averageDailySales();
 
-        int targetStockDays = input.leadTimeDays() + input.safetyStockDays();
+        int businessProtectionDays = input.leadTimeDays() + input.safetyStockDays();
+        int targetStockDays = Math.max(
+                input.planningHorizonDays(),
+                businessProtectionDays
+        );
 
         if (averageDailySales.signum() <= 0) {
             return new InventoryRiskCalculationResult(
@@ -100,6 +104,9 @@ public class InventoryRiskCalculator {
         }
         if (input.safetyStockDays() < 0) {
             throw new IllegalArgumentException("安全库存天数不能为负数");
+        }
+        if (input.planningHorizonDays() <= 0) {
+            throw new IllegalArgumentException("方案预测周期必须大于0");
         }
         if (input.packSize() <= 0 || input.minOrderQty() <= 0) {
             throw new IllegalArgumentException("包装数量和最小起订量必须大于0");

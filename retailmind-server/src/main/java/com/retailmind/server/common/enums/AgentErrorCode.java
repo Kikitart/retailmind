@@ -1,0 +1,11 @@
+package com.retailmind.server.common.enums;
+
+public enum AgentErrorCode {
+    TOOL_PERMISSION_DENIED,
+    TOOL_VALIDATION_ERROR,
+    MAX_TOOL_CALLS_EXCEEDED,
+    TASK_NOT_EXECUTABLE,
+    USER_REJECTED,
+    DUPLICATE_WRITE_REQUEST,
+    TOOL_EXECUTION_FAILED
+}

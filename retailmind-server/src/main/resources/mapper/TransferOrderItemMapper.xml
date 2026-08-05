@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.TransferOrderItemMapper">
+
+    <select id="selectOrderItems"
+            resultType="com.retailmind.server.dto.transfer.TransferOrderItemResponse">
+        SELECT
+            toi.id,
+            toi.product_id,
+            p.product_code,
+            p.product_name,
+            toi.requested_quantity,
+            toi.approved_quantity,
+            toi.shipped_quantity,
+            toi.received_quantity,
+            toi.pack_size,
+            toi.source_current_quantity_snapshot,
+            toi.source_reserved_quantity_snapshot,
+            toi.source_protected_quantity,
+            toi.source_transferable_quantity,
+            toi.target_shortage_quantity,
+            toi.allocation_reason,
+            CAST(toi.calc_snapshot AS CHAR) AS calc_snapshot,
+            toi.created_at,
+            toi.updated_at
+        FROM transfer_order_item toi
+        INNER JOIN product p
+            ON p.id = toi.product_id
+        WHERE toi.transfer_order_id = #{orderId}
+        ORDER BY toi.id ASC
+    </select>
+
+    <select id="selectCommittedIncomingQuantity" resultType="java.lang.Integer">
+        SELECT COALESCE(SUM(toi.approved_quantity), 0)
+        FROM transfer_order_item toi
+        INNER JOIN transfer_order tor
+            ON tor.id = toi.transfer_order_id
+        WHERE tor.target_store_id = #{targetStoreId}
+          AND toi.product_id = #{productId}
+          AND tor.status = 'APPROVED'
+          AND tor.id &lt;&gt; #{excludeOrderId}
+    </select>
+
+</mapper>

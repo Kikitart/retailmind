@@ -11,7 +11,9 @@ import java.util.List;
 public interface InventoryRiskMapper {
 
     List<InventoryRiskSourceRow> selectRiskSources(
-            @Param("startDate") LocalDate startDate,
+            @Param("last7StartDate") LocalDate last7StartDate,
+            @Param("last14StartDate") LocalDate last14StartDate,
+            @Param("last30StartDate") LocalDate last30StartDate,
             @Param("endDate") LocalDate endDate,
             @Param("storeId") Long storeId,
             @Param("categoryId") Long categoryId,
@@ -19,7 +21,9 @@ public interface InventoryRiskMapper {
     );
 
     InventoryRiskSourceRow selectRiskSourceDetail(
-            @Param("startDate") LocalDate startDate,
+            @Param("last7StartDate") LocalDate last7StartDate,
+            @Param("last14StartDate") LocalDate last14StartDate,
+            @Param("last30StartDate") LocalDate last30StartDate,
             @Param("endDate") LocalDate endDate,
             @Param("storeId") Long storeId,
             @Param("productId") Long productId

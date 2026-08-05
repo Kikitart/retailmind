@@ -7,6 +7,7 @@ import com.retailmind.server.dto.replenishment.ReplenishmentPlanListItemResponse
 import com.retailmind.server.entity.ReplenishmentPlan;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,6 +29,14 @@ public interface ReplenishmentPlanMapper extends BaseMapper<ReplenishmentPlan> {
     ReplenishmentPlanListItemResponse selectPlanHeader(
             @Param("planId") Long planId
     );
+
+    @Select("""
+            SELECT *
+            FROM replenishment_plan
+            WHERE id = #{planId}
+            FOR UPDATE
+            """)
+    ReplenishmentPlan selectForUpdate(@Param("planId") Long planId);
 
     int submitIfDraft(
             @Param("planId") Long planId,

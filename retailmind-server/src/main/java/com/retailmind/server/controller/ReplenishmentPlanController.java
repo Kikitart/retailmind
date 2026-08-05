@@ -41,6 +41,15 @@ public class ReplenishmentPlanController {
         );
     }
 
+    @GetMapping("/by-no/{planNo}")
+    public ApiResponse<ReplenishmentPlanDetailResponse> getPlanDetailByPlanNo(
+            @PathVariable String planNo
+    ) {
+        return ApiResponse.success(
+                replenishmentPlanService.getPlanDetailByPlanNo(planNo)
+        );
+    }
+
     @GetMapping("/{planId}")
     public ApiResponse<ReplenishmentPlanDetailResponse> getPlanDetail(
             @PathVariable Long planId

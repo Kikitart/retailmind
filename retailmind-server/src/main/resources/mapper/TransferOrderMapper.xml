@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.TransferOrderMapper">
+
+    <sql id="orderColumns">
+        tro.id,
+        tro.transfer_no,
+        tro.source_store_id,
+        source_store.store_name AS source_store_name,
+        tro.target_store_id,
+        target_store.store_name AS target_store_name,
+        tro.decision_scheme_id,
+        ds.scheme_no AS decision_scheme_no,
+        tro.status,
+        tro.total_items,
+        tro.total_quantity,
+        tro.created_by,
+        creator.real_name AS created_by_name,
+        tro.approved_by,
+        approver.real_name AS approved_by_name,
+        tro.approval_comment,
+        tro.remark,
+        tro.submitted_at,
+        tro.approved_at,
+        tro.shipped_at,
+        tro.received_at,
+        tro.created_at,
+        tro.updated_at
+    </sql>
+
+    <sql id="orderJoins">
+        FROM transfer_order tro
+        INNER JOIN store source_store
+            ON source_store.id = tro.source_store_id
+        INNER JOIN store target_store
+            ON target_store.id = tro.target_store_id
+        INNER JOIN sys_user creator
+            ON creator.id = tro.created_by
+        LEFT JOIN sys_user approver
+            ON approver.id = tro.approved_by
+        LEFT JOIN decision_scheme ds
+            ON ds.id = tro.decision_scheme_id
+    </sql>
+
+    <select id="selectOrderPage"
+            resultType="com.retailmind.server.dto.transfer.TransferOrderListItemResponse">
+        SELECT
+            <include refid="orderColumns"/>
+        <include refid="orderJoins"/>
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    tro.transfer_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR source_store.store_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR target_store.store_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR creator.real_name LIKE CONCAT('%', #{keyword}, '%')
+                    OR tro.remark LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+            <if test="sourceStoreId != null">
+                AND tro.source_store_id = #{sourceStoreId}
+            </if>
+            <if test="targetStoreId != null">
+                AND tro.target_store_id = #{targetStoreId}
+            </if>
+            <if test="createdBy != null">
+                AND tro.created_by = #{createdBy}
+            </if>
+            <if test="status != null and status != ''">
+                AND tro.status = #{status}
+            </if>
+            <if test="startDate != null">
+                AND tro.created_at &gt;= CONCAT(#{startDate}, ' 00:00:00')
+            </if>
+            <if test="endDate != null">
+                AND tro.created_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
+            </if>
+        </where>
+        ORDER BY tro.created_at DESC, tro.id DESC
+    </select>
+
+    <select id="selectOrderHeader"
+            resultType="com.retailmind.server.dto.transfer.TransferOrderListItemResponse">
+        SELECT
+            <include refid="orderColumns"/>
+        <include refid="orderJoins"/>
+        WHERE tro.id = #{orderId}
+        LIMIT 1
+    </select>
+
+    <select id="selectForUpdate"
+            resultType="com.retailmind.server.entity.TransferOrder">
+        SELECT *
+        FROM transfer_order
+        WHERE id = #{orderId}
+        FOR UPDATE
+    </select>
+
+    <update id="submitIfDraft">
+        UPDATE transfer_order
+        SET status = 'PENDING', submitted_at = #{submittedAt}, updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId} AND status = 'DRAFT'
+    </update>
+
+    <update id="approveIfPending">
+        UPDATE transfer_order
+        SET status = 'APPROVED', approved_by = #{approvedBy}, approval_comment = #{comment},
+            approved_at = #{approvedAt}, updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId} AND status = 'PENDING'
+    </update>
+
+    <update id="rejectIfPending">
+        UPDATE transfer_order
+        SET status = 'REJECTED', approved_by = #{approvedBy}, approval_comment = #{comment},
+            approved_at = #{approvedAt}, updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId} AND status = 'PENDING'
+    </update>
+
+    <update id="shipIfApproved">
+        UPDATE transfer_order
+        SET status = 'IN_TRANSIT', shipped_at = #{shippedAt}, updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId} AND status = 'APPROVED'
+    </update>
+
+    <update id="completeIfInTransit">
+        UPDATE transfer_order
+        SET status = 'COMPLETED', received_at = #{receivedAt}, updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId} AND status = 'IN_TRANSIT'
+    </update>
+
+    <update id="cancelIfDraftOrPending">
+        UPDATE transfer_order
+        SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{orderId} AND status IN ('DRAFT','PENDING')
+    </update>
+
+</mapper>

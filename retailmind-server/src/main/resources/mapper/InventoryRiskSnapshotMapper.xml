@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.InventoryRiskSnapshotMapper">
+
+    <insert id="upsert">
+        INSERT INTO inventory_risk_snapshot (
+            snapshot_date,
+            store_id,
+            product_id,
+            risk_type,
+            severity,
+            available_quantity,
+            forecast_demand,
+            expected_stock_at_horizon,
+            suggested_quantity,
+            risk_reason,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{snapshotDate},
+            #{storeId},
+            #{productId},
+            #{riskType},
+            #{severity},
+            #{availableQuantity},
+            #{forecastDemand},
+            #{expectedStockAtHorizon},
+            #{suggestedQuantity},
+            #{riskReason},
+            #{createdAt},
+            #{updatedAt}
+        )
+        ON DUPLICATE KEY UPDATE
+            risk_type = VALUES(risk_type),
+            severity = VALUES(severity),
+            available_quantity = VALUES(available_quantity),
+            forecast_demand = VALUES(forecast_demand),
+            expected_stock_at_horizon = VALUES(expected_stock_at_horizon),
+            suggested_quantity = VALUES(suggested_quantity),
+            risk_reason = VALUES(risk_reason),
+            updated_at = VALUES(updated_at)
+    </insert>
+
+</mapper>

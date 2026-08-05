@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.PurchaseOrderItemMapper">
+
+    <select id="selectOrderItems"
+            resultType="com.retailmind.server.dto.purchase.PurchaseOrderItemResponse">
+        SELECT
+            poi.id,
+            poi.replenishment_item_id,
+            poi.product_id,
+            p.product_code,
+            p.product_name,
+            poi.ordered_quantity,
+            poi.shipped_quantity,
+            poi.received_quantity,
+            (poi.ordered_quantity - poi.received_quantity) AS remaining_quantity,
+            poi.unit_purchase_price,
+            poi.line_amount,
+            CAST(poi.source_snapshot AS CHAR) AS source_snapshot
+        FROM purchase_order_item poi
+        INNER JOIN product p ON p.id = poi.product_id
+        WHERE poi.purchase_order_id = #{orderId}
+        ORDER BY poi.id ASC
+    </select>
+
+    <select id="selectEntitiesForUpdate"
+            resultType="com.retailmind.server.entity.PurchaseOrderItem">
+        SELECT *
+        FROM purchase_order_item
+        WHERE purchase_order_id = #{orderId}
+        ORDER BY id ASC
+        FOR UPDATE
+    </select>
+
+    <update id="markAllShipped">
+        UPDATE purchase_order_item
+        SET shipped_quantity = ordered_quantity,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE purchase_order_id = #{orderId}
+          AND shipped_quantity = 0
+    </update>
+
+</mapper>

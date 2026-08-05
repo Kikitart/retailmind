@@ -3,6 +3,7 @@ package com.retailmind.server.dto.inventory;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Data
 public class InventoryRiskSourceRow {
@@ -14,11 +15,17 @@ public class InventoryRiskSourceRow {
     private String productName;
     private Long categoryId;
     private String categoryName;
+    private LocalDate launchDate;
 
     private Integer currentQuantity;
     private Integer inTransitQuantity;
     private Integer reservedQuantity;
-    private BigDecimal averageDailySales;
+
+    private Integer salesLast7Days;
+    private Integer salesPrevious7Days;
+    private Integer salesLast14Days;
+    private Integer salesLast30Days;
+    private BigDecimal weightedSales14Days;
 
     private Long supplierId;
     private String supplierName;

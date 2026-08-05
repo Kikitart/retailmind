@@ -12,10 +12,15 @@
         p.product_name,
         p.category_id,
         c.category_name,
+        p.launch_date,
         i.current_quantity,
         i.in_transit_quantity,
         i.reserved_quantity,
-        COALESCE(recent_sales.average_daily_sales, 0) AS average_daily_sales,
+        COALESCE(recent_sales.sales_last_7_days, 0) AS sales_last_7_days,
+        COALESCE(recent_sales.sales_previous_7_days, 0) AS sales_previous_7_days,
+        COALESCE(recent_sales.sales_last_14_days, 0) AS sales_last_14_days,
+        COALESCE(recent_sales.sales_last_30_days, 0) AS sales_last_30_days,
+        COALESCE(recent_sales.weighted_sales_14_days, 0) AS weighted_sales_14_days,
         sp.supplier_id,
         supplier.supplier_name,
         sp.lead_time_days,
@@ -43,9 +48,34 @@
             SELECT
                 store_id,
                 product_id,
-                AVG(sale_quantity) AS average_daily_sales
+                SUM(
+                    CASE
+                        WHEN sale_date BETWEEN #{last7StartDate} AND #{endDate}
+                        THEN sale_quantity ELSE 0
+                    END
+                ) AS sales_last_7_days,
+                SUM(
+                    CASE
+                        WHEN sale_date BETWEEN #{last14StartDate} AND DATE_SUB(#{last7StartDate}, INTERVAL 1 DAY)
+                        THEN sale_quantity ELSE 0
+                    END
+                ) AS sales_previous_7_days,
+                SUM(
+                    CASE
+                        WHEN sale_date BETWEEN #{last14StartDate} AND #{endDate}
+                        THEN sale_quantity ELSE 0
+                    END
+                ) AS sales_last_14_days,
+                SUM(sale_quantity) AS sales_last_30_days,
+                SUM(
+                    CASE
+                        WHEN sale_date BETWEEN #{last14StartDate} AND #{endDate}
+                        THEN sale_quantity * (DATEDIFF(sale_date, #{last14StartDate}) + 1)
+                        ELSE 0
+                    END
+                ) AS weighted_sales_14_days
             FROM sales_daily
-            WHERE sale_date BETWEEN #{startDate} AND #{endDate}
+            WHERE sale_date BETWEEN #{last30StartDate} AND #{endDate}
             GROUP BY store_id, product_id
         ) recent_sales
             ON recent_sales.store_id = i.store_id

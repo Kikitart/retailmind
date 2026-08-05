@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.retailmind.server.mapper.DashboardMapper">
+
+    <select id="selectStoreRiskRanking"
+            resultType="com.retailmind.server.dto.dashboard.StoreRiskRankingItem">
+        SELECT
+            s.id AS store_id,
+            s.store_name,
+            SUM(CASE WHEN irs.risk_type = 'STOCKOUT' THEN 1 ELSE 0 END) AS stockout_count,
+            SUM(CASE WHEN irs.risk_type = 'LOW_STOCK' THEN 1 ELSE 0 END) AS low_stock_count,
+            SUM(CASE WHEN irs.risk_type = 'OVERSTOCK' THEN 1 ELSE 0 END) AS overstock_count,
+            SUM(CASE WHEN irs.risk_type = 'NO_SALES' THEN 1 ELSE 0 END) AS no_sales_count,
+            SUM(CASE WHEN irs.risk_type IN ('STOCKOUT','LOW_STOCK','OVERSTOCK','NO_SALES') THEN 1 ELSE 0 END)
+                AS total_risk_count
+        FROM store s
+        LEFT JOIN inventory_risk_snapshot irs
+            ON irs.store_id = s.id
+           AND irs.snapshot_date = #{snapshotDate}
+        WHERE s.enabled = 1
+        GROUP BY s.id, s.store_name
+        ORDER BY stockout_count DESC, low_stock_count DESC, total_risk_count DESC, s.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectRiskTrend"
+            resultType="com.retailmind.server.dto.dashboard.RiskTrendPoint">
+        SELECT
+            snapshot_date,
+            SUM(CASE WHEN risk_type = 'STOCKOUT' THEN 1 ELSE 0 END) AS stockout_count,
+            SUM(CASE WHEN risk_type = 'LOW_STOCK' THEN 1 ELSE 0 END) AS low_stock_count,
+            SUM(CASE WHEN risk_type = 'OVERSTOCK' THEN 1 ELSE 0 END) AS overstock_count,
+            SUM(CASE WHEN risk_type = 'NO_SALES' THEN 1 ELSE 0 END) AS no_sales_count
+        FROM inventory_risk_snapshot
+        WHERE snapshot_date BETWEEN #{startDate} AND #{endDate}
+        <if test="storeId != null">
+            AND store_id = #{storeId}
+        </if>
+        GROUP BY snapshot_date
+        ORDER BY snapshot_date ASC
+    </select>
+
+    <select id="selectSalesVsForecast"
+            resultType="com.retailmind.server.dto.dashboard.SalesForecastPoint">
+        SELECT
+            dates.business_date,
+            COALESCE(sales.actual_sales_quantity, 0) AS actual_sales_quantity,
+            COALESCE(forecast.forecast_daily_quantity, 0) AS forecast_daily_quantity
+        FROM (
+            SELECT sale_date AS business_date
+            FROM sales_daily
+            WHERE sale_date BETWEEN #{startDate} AND #{endDate}
+            <if test="storeId != null">
+                AND store_id = #{storeId}
+            </if>
+            UNION
+            SELECT forecast_date AS business_date
+            FROM demand_forecast
+            WHERE forecast_date BETWEEN #{startDate} AND #{endDate}
+            <if test="storeId != null">
+                AND store_id = #{storeId}
+            </if>
+        ) dates
+        LEFT JOIN (
+            SELECT sale_date, SUM(sale_quantity) AS actual_sales_quantity
+            FROM sales_daily
+            WHERE sale_date BETWEEN #{startDate} AND #{endDate}
+            <if test="storeId != null">
+                AND store_id = #{storeId}
+            </if>
+            GROUP BY sale_date
+        ) sales ON sales.sale_date = dates.business_date
+        LEFT JOIN (
+            SELECT forecast_date,
+                   ROUND(SUM(forecast_daily_average), 2) AS forecast_daily_quantity
+            FROM demand_forecast
+            WHERE forecast_date BETWEEN #{startDate} AND #{endDate}
+              AND method = 'MOVING_AVERAGE'
+              AND horizon_days = 7
+            <if test="storeId != null">
+                AND store_id = #{storeId}
+            </if>
+            GROUP BY forecast_date
+        ) forecast ON forecast.forecast_date = dates.business_date
+        ORDER BY dates.business_date ASC
+    </select>
+
+    <select id="selectSupplierPerformance"
+            resultType="com.retailmind.server.dto.dashboard.SupplierPerformanceItem">
+        SELECT
+            s.id AS supplier_id,
+            s.supplier_name,
+            COUNT(po.id) AS total_order_count,
+            SUM(CASE WHEN po.status = 'RECEIVED' THEN 1 ELSE 0 END) AS completed_order_count,
+            SUM(CASE
+                WHEN po.status = 'RECEIVED'
+                 AND po.expected_arrival_date IS NOT NULL
+                 AND DATE(po.received_at) &lt;= po.expected_arrival_date
+                THEN 1 ELSE 0 END) AS on_time_order_count,
+            CASE
+                WHEN SUM(CASE WHEN po.status = 'RECEIVED' AND po.expected_arrival_date IS NOT NULL THEN 1 ELSE 0 END) = 0
+                THEN 0
+                ELSE ROUND(
+                    SUM(CASE
+                        WHEN po.status = 'RECEIVED'
+                         AND po.expected_arrival_date IS NOT NULL
+                         AND DATE(po.received_at) &lt;= po.expected_arrival_date
+                        THEN 1 ELSE 0 END) * 100.0
+                    / SUM(CASE WHEN po.status = 'RECEIVED' AND po.expected_arrival_date IS NOT NULL THEN 1 ELSE 0 END),
+                    2
+                )
+            END AS on_time_rate,
+            COALESCE(ROUND(AVG(CASE
+                WHEN po.shipped_at IS NOT NULL AND po.received_at IS NOT NULL
+                THEN TIMESTAMPDIFF(HOUR, po.shipped_at, po.received_at) / 24.0
+            END), 2), 0) AS average_delivery_days,
+            COALESCE(SUM(po.received_quantity), 0) AS total_received_quantity
+        FROM supplier s
+        LEFT JOIN purchase_order po
+            ON po.supplier_id = s.id
+           AND po.created_at &gt;= CONCAT(#{startDate}, ' 00:00:00')
+           <if test="storeId != null">
+               AND po.store_id = #{storeId}
+           </if>
+        WHERE s.enabled = 1
+        GROUP BY s.id, s.supplier_name
+        ORDER BY completed_order_count DESC, on_time_rate DESC, s.id ASC
+        LIMIT #{limit}
+    </select>
+
+</mapper>
